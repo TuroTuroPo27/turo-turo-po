@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f36b21" />
+  <title>Offline | Turo Turo Po</title>
+  <style>
+    :root {
+      --orange: #f36b21;
+      --cream: #fff8f2;
+      --ink: #202124;
+      --muted: #6b7280;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(135deg, var(--cream), #ffffff);
+    }
+
+    main {
+      width: min(480px, 100%);
+      text-align: center;
+      padding: 36px 28px;
+      border: 1px solid #eee7e1;
+      border-radius: 24px;
+      background: #ffffff;
+      box-shadow: 0 18px 50px rgba(32, 33, 36, 0.08);
+    }
+
+    .icon {
+      width: 82px;
+      height: 82px;
+      margin: 0 auto 18px;
+      display: grid;
+      place-items: center;
+      border-radius: 24px;
+      background: var(--cream);
+      font-size: 42px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(26px, 7vw, 36px);
+    }
+
+    p {
+      margin: 0 auto 22px;
+      max-width: 360px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 18px;
+      background: var(--orange);
+      color: #ffffff;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button:hover { background: #d95811; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="icon" aria-hidden="true">🍲</div>
+    <h1>You are offline</h1>
+    <p>Check your internet connection and try again. Turo Turo Po will be ready when you reconnect.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </main>
+</body>
+</html>

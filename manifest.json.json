@@ -1,0 +1,19 @@
+{
+  "name": "Turo Turo Po",
+  "short_name": "Turo Turo Po",
+  "description": "Order delicious local meals in Angat, Bulacan.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff8f2",
+  "theme_color": "#f36b21",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
