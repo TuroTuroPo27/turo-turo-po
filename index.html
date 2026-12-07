@@ -26,6 +26,17 @@ h2{font-size:21px;margin:24px 0 14px}.categories{display:flex;gap:10px;overflow:
 <header><div class="top">
   <div class="brand"><div class="logo">🍲</div><span>Turo Turo Po</span></div>
   <div class="location">DELIVERING TO<strong>📍 Angat, Bulacan</strong></div>
+
+ <button id="authButton" onclick="openAuth()" style="padding:10px 15px; border:0; border-radius:8px; background:#202124; color:white; cursor:pointer;">
+  👤 Login
+  </button>
+
+  <button onclick="openCustomerProfile()" style="padding:10px 15px; border:0; border-radius:8px; background:#f36b21; color:white; cursor:pointer;">
+    My Account
+  </button>
+<button onclick="openRestaurantRegistration()" style="padding:10px 15px; border:0; border-radius:8px; background:#fff0e6; color:#f36b21; cursor:pointer;">
+  🏪 Register Restaurant
+</button>
   <button class="cartbtn" onclick="openCart()">🛒 Cart <span id="cartCount">0</span></button>
 </div></header>
 <main>
@@ -39,11 +50,8 @@ h2{font-size:21px;margin:24px 0 14px}.categories{display:flex;gap:10px;overflow:
   <div class="grid" id="restaurantGrid">
   <p>Loading restaurants...</p>
 </div>
-    <article class="restaurant"><div class="cover">🍳</div><div class="rbody"><h3>Sample Silog House</h3><div class="meta"><span>⭐ New</span><span>25–35 min</span><span>₱25 delivery*</span></div><p>Breakfast favorites and silog meals.</p></div></article>
-    <article class="restaurant"><div class="cover">🍱</div><div class="rbody"><h3>Sample Lutong Bahay</h3><div class="meta"><span>⭐ New</span><span>30–40 min</span><span>₱30 delivery*</span></div><p>Everyday Filipino home-cooked meals.</p></div></article>
-    <article class="restaurant"><div class="cover">🍔</div><div class="rbody"><h3>Sample Snack Corner</h3><div class="meta"><span>⭐ New</span><span>20–30 min</span><span>₱20 delivery*</span></div><p>Burgers, fries, merienda and drinks.</p></div></article>
-  </div>
-  <section class="menu"><div class="menuhead"><h2>Popular picks</h2><small>Demo menu · sample prices</small></div><div class="foodgrid" id="foodGrid"></div></section>
+  
+  <section class="menu"><div class="menuhead"><h2>Popular picks</h2><small>Fresh meals from local restaurants</small></div><div class="foodgrid" id="foodGrid"></div></section>
   <div class="note">Prototype notice: Restaurant names, menu items, prices and delivery fees shown here are sample data for testing only. Replace them with approved Angat business listings before launch. Delivery pricing will be calculated from configured distance bands.</div>
 </main>
 <div class="drawer" id="drawer" onclick="if(event.target===this)closeCart()"><div class="panel"><div class="panelhead"><h2>Your cart</h2><button class="close" onclick="closeCart()">Close</button></div><div id="cartItems"></div><div class="totals" id="totals"></div><button class="checkout" onclick="checkout()">Continue to checkout · Cash on delivery</button></div></div>
@@ -57,7 +65,277 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY
 );
+function openRestaurantRegistration() {
+  const modal = document.getElementById("restaurantModal");
+  modal.style.display = "flex";
+  document.getElementById("restaurantMessage").textContent = "";
+}
 
+function closeRestaurantRegistration() {
+  document.getElementById("restaurantModal").style.display = "none";
+}async function submitRestaurantRegistration() {
+  const { data: { user } } = await supabaseClient.auth.getUser();
+
+  const message = document.getElementById("restaurantMessage");
+
+  if (!user) {
+    message.textContent = "Please login before registering your restaurant.";
+    return;
+  }
+
+  const name = document.getElementById("restaurantName").value.trim();
+  const description = document.getElementById("restaurantDescription").value.trim();
+  const address = document.getElementById("restaurantAddress").value.trim();
+  const phone = document.getElementById("restaurantPhone").value.trim();
+
+  if (!name || !description || !address || !phone) {
+    message.textContent = "Please complete all fields.";
+    return;
+  }
+
+  message.textContent = "Submitting your application...";
+
+  const { error } = await supabaseClient
+    .from("restaurants")
+    .insert({
+      owner_id: user.id,
+      name: name,
+      description: description,
+      address: address,
+      municipality: "Angat",
+      phone: phone,
+      status: "pending",
+      is_open: false
+    });
+
+  if (error) {
+    message.textContent = "Registration failed: " + error.message;
+    return;
+  }
+
+  message.textContent = "Application submitted! Please wait for admin approval.";
+
+  document.getElementById("restaurantName").value = "";
+  document.getElementById("restaurantDescription").value = "";
+  document.getElementById("restaurantAddress").value = "";
+  document.getElementById("restaurantPhone").value = "";
+}
+async function updateAuthButton() {
+  const button = document.getElementById("authButton");
+
+  const { data: { user } } = await supabaseClient.auth.getUser();
+
+  if (user) {
+    const name = user.user_metadata?.full_name || user.email;
+    button.textContent = "👤 " + name;
+  } else {
+    button.textContent = "👤 Login";
+  }
+}async function updateAuthButton() {
+  const button = document.getElementById("authButton");
+
+  const { data: { user } } = await supabaseClient.auth.getUser();
+
+  if (user) {
+    const name = user.user_metadata?.full_name || user.email;
+    button.textContent = "👤 " + name + " | Logout";
+    button.onclick = logoutCustomer;
+  } else {
+    button.textContent = "👤 Login";
+    button.onclick = openAuth;
+  }
+}
+
+async function logoutCustomer() {
+  const { error } = await supabaseClient.auth.signOut();
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  alert("You have successfully logged out!");
+  updateAuthButton();
+}
+
+updateAuthButton();
+
+async function openCustomerProfile() {
+  const { data: { user } } = await supabaseClient.auth.getUser();
+
+  if (!user) {
+    alert("Please login first.");
+    openAuth();
+    return;
+  }
+
+  document.getElementById("profileModal").style.display = "flex";
+  document.getElementById("profileMessage").textContent = "Loading profile...";
+
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .select("full_name, phone")
+    .eq("id", user.id)
+    .single();
+
+  if (error && error.code !== "PGRST116") {
+    document.getElementById("profileMessage").textContent = error.message;
+    return;
+  }
+
+  document.getElementById("profileName").value =
+    data?.full_name || user.user_metadata?.full_name || "";
+
+  document.getElementById("profilePhone").value =
+    data?.phone || "";
+
+  document.getElementById("profileMessage").textContent = "";
+}
+
+function closeCustomerProfile() {
+  document.getElementById("profileModal").style.display = "none";
+}
+
+let isRegisterMode = false;
+
+function openAuth() {
+  document.getElementById("authModal").style.display = "flex";
+}
+
+function closeAuth() {
+  document.getElementById("authModal").style.display = "none";
+}
+
+function toggleAuthMode() {
+  isRegisterMode = !isRegisterMode;
+
+  document.getElementById("authTitle").textContent =
+    isRegisterMode ? "Create Account" : "Customer Login";
+
+  document.getElementById("authName").style.display =
+    isRegisterMode ? "block" : "none";
+
+  document.getElementById("authMessage").textContent =
+    "";
+
+  document.querySelector("#authModal button[onclick='toggleAuthMode()']")
+    .textContent = isRegisterMode
+      ? "Already have an account? Login"
+      : "Create an account";
+}
+
+async function submitAuth() {
+  const name = document.getElementById("authName").value.trim();
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+  const message = document.getElementById("authMessage");
+
+  message.textContent = "Please wait...";
+
+  let result;
+
+  if (isRegisterMode) {
+    result = await supabaseClient.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: name,
+          role: "customer"
+        }
+      }
+    });
+  } else {
+    result = await supabaseClient.auth.signInWithPassword({
+      email,
+      password
+    });
+  }
+
+  if (result.error) {
+    message.textContent = result.error.message;
+    return;
+  }
+
+  message.textContent = isRegisterMode
+    ? "Account created! Check your email to verify your account."
+    : "Login successful!";
+
+  if (!isRegisterMode) {
+    setTimeout(closeAuth, 1000);
+  }
+}
+async function saveCustomerProfile() {
+  const { data: { user } } = await supabaseClient.auth.getUser();
+
+  if (!user) {
+    alert("Please login first.");
+    return;
+  }
+
+  const fullName = document.getElementById("profileName").value.trim();
+  const phone = document.getElementById("profilePhone").value.trim();
+  const message = document.getElementById("profileMessage");
+
+  if (!fullName || !phone) {
+    message.textContent = "Please enter your full name and phone number.";
+    return;
+  }
+
+  message.textContent = "Saving...";
+
+  const { error } = await supabaseClient
+    .from("profiles")
+    .update({
+      full_name: fullName,
+      phone: phone
+    })
+    .eq("id", user.id);
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  message.textContent = "Profile saved successfully!";
+  updateAuthButton();
+}async function saveDeliveryAddress() {
+  const { data: { user } } = await supabaseClient.auth.getUser();
+
+  if (!user) {
+    alert("Please login first.");
+    return;
+  }
+
+  const label = document.getElementById("deliveryLabel").value.trim();
+  const fullAddress = document.getElementById("deliveryAddress").value.trim();
+  const message = document.getElementById("addressMessage");
+
+  if (!label || !fullAddress) {
+    message.textContent = "Please complete your delivery address.";
+    return;
+  }
+
+  message.textContent = "Saving address...";
+
+  const { error } = await supabaseClient
+    .from("addresses")
+    .insert({
+      customer_id: user.id,
+      label: label,
+      full_address: fullAddress,
+      municipality: "Angat"
+    });
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  message.textContent = "Delivery address saved successfully!";
+  document.getElementById("deliveryLabel").value = "";
+  document.getElementById("deliveryAddress").value = "";
+}
 async function testSupabaseConnection() {
   const { data, error } = await supabaseClient
     .from("restaurants")
@@ -106,10 +384,13 @@ async function testSupabaseConnection() {
   `).join("");
 }
 
+
+let foods = [];
+
 async function loadMenuItems() {
   const { data, error } = await supabaseClient
     .from("menu_items")
-    .select("id, name, description, price, restaurant_id")
+    .select("id, name, description, price, restaurant_id, restaurants(name)")
     .eq("is_available", true);
 
   if (error) {
@@ -117,30 +398,143 @@ async function loadMenuItems() {
     return;
   }
 
-  console.log("Menu items loaded:", data);
+  foods = data.map(item => ({
+    id: item.id,
+    name: item.name,
+restaurant: item.restaurants?.name || "Local Restaurant",
+    desc: item.description || "",
+    price: Number(item.price),
+    cat: "All",
+    emoji: "🍽️"
+  }));
+
+  renderFoods();
+  updateCart();
+
+  console.log("Supabase menu displayed:", foods);
 }
 
-loadMenuItems();
-loadRestaurants();
 
-testSupabaseConnection();
 
-const foods=[
-{id:1,name:'Tapsilog',desc:'Beef tapa, rice and egg',price:99,cat:'Silog',emoji:'🍳'},
-{id:2,name:'Porksilog',desc:'Pork chop, rice and egg',price:95,cat:'Silog',emoji:'🍖'},
-{id:3,name:'Chicken Meal',desc:'Crispy chicken with rice',price:110,cat:'Meals',emoji:'🍗'},
-{id:4,name:'Burger Combo',desc:'Burger and fries',price:89,cat:'Snacks',emoji:'🍔'},
-{id:5,name:'Iced Milk Tea',desc:'Classic milk tea',price:65,cat:'Drinks',emoji:'🧋'},
-{id:6,name:'Leche Flan',desc:'Creamy Filipino dessert',price:45,cat:'Desserts',emoji:'🍮'}
-];
+
+
+
 let cart={},category='All';
 function setCategory(c,el){category=c;document.querySelectorAll('.cat').forEach(x=>x.classList.remove('active'));el.classList.add('active');renderFoods()}
-function renderFoods(){let q=document.getElementById('search').value.toLowerCase();let list=foods.filter(f=>(category==='All'||f.cat===category)&&(f.name+' '+f.desc).toLowerCase().includes(q));document.getElementById('foodGrid').innerHTML=list.map(f=>`<div class="food"><div class="foodemoji">${f.emoji}</div><div class="foodinfo"><strong>${f.name}</strong><small>${f.desc}<br>₱${f.price.toFixed(2)}</small></div><button class="add" onclick="add(${f.id})">+</button></div>`).join('')||'<div class="empty">No matching food found.</div>'}
+function renderFoods() {
+  let q = document.getElementById('search').value.toLowerCase();
+
+  let list = foods.filter(f =>
+    (category === 'All' || f.cat === category) &&
+    (f.name + ' ' + f.desc + ' ' + f.restaurant).toLowerCase().includes(q)
+  );
+
+  document.getElementById('foodGrid').innerHTML =
+    list.map(f => `
+      <div class="food">
+        <div class="foodemoji">${f.emoji}</div>
+        <div class="foodinfo">
+          <strong>${f.name}</strong>
+          <small>
+            ${f.restaurant}<br>
+            ${f.desc}<br>
+            ₱${f.price.toFixed(2)}
+          </small>
+        </div>
+        <button class="add" onclick="add('${f.id}')">+</button>
+      </div>
+    `).join('') || '<div class="empty">No matching food found.</div>';
+}
 function add(id){cart[id]=(cart[id]||0)+1;updateCart()}
 function change(id,n){cart[id]=(cart[id]||0)+n;if(cart[id]<=0)delete cart[id];updateCart()}
-function updateCart(){let count=Object.values(cart).reduce((a,b)=>a+b,0);document.getElementById('cartCount').textContent=count;let entries=Object.entries(cart);document.getElementById('cartItems').innerHTML=entries.length?entries.map(([id,qty])=>{let f=foods.find(x=>x.id==id);return `<div class="cartline"><div><strong>${f.name}</strong><br>₱${f.price.toFixed(2)} each</div><div class="qty"><button onclick="change(${id},-1)">−</button>${qty}<button onclick="change(${id},1)">+</button></div></div>`}).join(''):'<div class="empty">Your cart is empty. Add a meal to get started!</div>';let subtotal=entries.reduce((s,[id,q])=>s+foods.find(f=>f.id==id).price*q,0);let fee=subtotal?25:0;document.getElementById('totals').innerHTML=entries.length?`<div><span>Subtotal</span><strong>₱${subtotal.toFixed(2)}</strong></div><div><span>Estimated delivery fee*</span><strong>₱${fee.toFixed(2)}</strong></div><div class="grand"><span>Total</span><span>₱${(subtotal+fee).toFixed(2)}</span></div>`:''}
+function updateCart(){let count=Object.values(cart).reduce((a,b)=>a+b,0);document.getElementById('cartCount').textContent=count;let entries=Object.entries(cart);document.getElementById('cartItems').innerHTML=entries.length?entries.map(([id,qty])=>{let f=foods.find(x=>x.id==id);return `<div class="cartline"><div><strong>${f.name}</strong><br>₱${f.price.toFixed(2)} each</div><div class="qty"><button onclick="change('${id}',-1)">−</button>${qty}<button onclick="change('${id}',1)">+</button></div></div>`}).join(''):'<div class="empty">Your cart is empty. Add a meal to get started!</div>';let subtotal=entries.reduce((s,[id,q])=>s+foods.find(f=>f.id==id).price*q,0);let fee=subtotal?25:0;document.getElementById('totals').innerHTML=entries.length?`<div><span>Subtotal</span><strong>₱${subtotal.toFixed(2)}</strong></div><div><span>Estimated delivery fee*</span><strong>₱${fee.toFixed(2)}</strong></div><div class="grand"><span>Total</span><span>₱${(subtotal+fee).toFixed(2)}</span></div>`:''}
 function openCart(){document.getElementById('drawer').classList.add('open');updateCart()}function closeCart(){document.getElementById('drawer').classList.remove('open')}
 function checkout(){if(!Object.keys(cart).length){alert('Your cart is empty.');return}alert('Demo checkout only. The next build step will connect customer details, delivery address, COD orders and Supabase.');}
-renderFoods();updateCart();
-</script>
+renderFoods();
+updateCart();
+
+loadRestaurants();
+testSupabaseConnection();
+loadMenuItems();
+</script><div id="authModal" style="display:none; position:fixed; inset:0; background:#0008; z-index:9999; align-items:center; justify-content:center; padding:20px;">
+  <div style="background:white; padding:25px; border-radius:16px; width:100%; max-width:380px;">
+    <h2 id="authTitle">Customer Login</h2>
+
+    <input id="authName" placeholder="Full name" style="display:none; width:100%; padding:12px; margin:8px 0;">
+
+    <input id="authEmail" type="email" placeholder="Email address" style="width:100%; padding:12px; margin:8px 0;">
+
+    <input id="authPassword" type="password" placeholder="Password" style="width:100%; padding:12px; margin:8px 0;">
+
+    <button onclick="submitAuth()" style="width:100%; padding:13px; background:#f36b21; color:white; border:0; border-radius:8px; margin-top:10px;">
+      Continue
+    </button>
+
+    <p id="authMessage"></p>
+
+    <button onclick="toggleAuthMode()" style="border:0; background:none; color:#f36b21;">
+      Create an account
+    </button>
+
+    <button onclick="closeAuth()" style="border:0; background:none; margin-left:10px;">
+      Close
+    </button>
+  </div>
+</div><div id="profileModal" style="display:none; position:fixed; inset:0; background:#0008; z-index:9999; align-items:center; justify-content:center; padding:20px;">
+  <div style="background:white; padding:25px; border-radius:16px; width:100%; max-width:400px;">
+    <h2>My Account</h2>
+
+    <label>Full Name</label>
+    <input id="profileName" type="text" placeholder="Your full name" style="width:100%; padding:12px; margin:8px 0;">
+
+    <label>Phone Number</label>
+    <input id="profilePhone" type="tel" placeholder="09XXXXXXXXX" style="width:100%; padding:12px; margin:8px 0;">
+<label>Delivery Address</label>
+<input id="deliveryLabel" type="text" placeholder="Home, Work, etc." style="width:100%; padding:12px; margin:8px 0;">
+
+<textarea id="deliveryAddress" placeholder="House number, street, barangay, Angat, Bulacan" style="width:100%; padding:12px; margin:8px 0; min-height:80px;"></textarea>
+
+<button onclick="saveDeliveryAddress()" style="width:100%; padding:13px; background:#202124; color:white; border:0; border-radius:8px; margin-top:10px;">
+  Save Delivery Address
+</button>
+
+<p id="addressMessage"></p>
+    <button onclick="saveCustomerProfile()" style="width:100%; padding:13px; background:#f36b21; color:white; border:0; border-radius:8px; margin-top:12px;">
+      Save Profile
+    </button>
+
+    <p id="profileMessage"></p>
+
+    <button onclick="closeCustomerProfile()" style="border:0; background:none; color:#f36b21;">
+      Close
+    </button>
+  </div>
+</div><div id="restaurantModal" style="display:none; position:fixed; inset:0; background:#0008; z-index:9999; align-items:center; justify-content:center; padding:20px;">
+  <div style="background:white; padding:25px; border-radius:16px; width:100%; max-width:450px; max-height:90vh; overflow-y:auto;">
+    <h2>Register Your Restaurant 🏪</h2>
+    <p>Join Turo Turo Po and reach more customers in Angat!</p>
+
+    <label>Restaurant Name</label>
+    <input id="restaurantName" type="text" placeholder="Enter restaurant name" style="width:100%; padding:12px; margin:8px 0 15px;">
+
+    <label>Restaurant Description</label>
+    <textarea id="restaurantDescription" placeholder="Describe your food and services" style="width:100%; padding:12px; margin:8px 0 15px;"></textarea>
+
+    <label>Business Address</label>
+    <textarea id="restaurantAddress" placeholder="House number, street, barangay, Angat, Bulacan" style="width:100%; padding:12px; margin:8px 0 15px;"></textarea>
+
+    <label>Contact Number</label>
+    <input id="restaurantPhone" type="tel" placeholder="09XXXXXXXXX" style="width:100%; padding:12px; margin:8px 0 15px;">
+
+    <button onclick="submitRestaurantRegistration()" style="width:100%; padding:13px; background:#f36b21; color:white; border:0; border-radius:8px; cursor:pointer;">
+      Submit Registration
+    </button>
+
+    <p id="restaurantMessage"></p>
+
+    <button onclick="closeRestaurantRegistration()" style="width:100%; padding:10px; margin-top:10px;">
+      Close
+    </button>
+  </div>
+</div>
 </body></html>
