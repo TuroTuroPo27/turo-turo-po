@@ -36,8 +36,16 @@ h2{font-size:21px;margin:24px 0 14px}.categories{display:flex;gap:10px;overflow:
   </button>
 <button onclick="openRestaurantRegistration()" style="padding:10px 15px; border:0; border-radius:8px; background:#fff0e6; color:#f36b21; cursor:pointer;">
   🏪 Register Restaurant
+</button><button onclick="openOwnerDashboard()" style="padding:10px 15px; border:0; border-radius:8px; background:#f36b21; color:white; cursor:pointer;">
+  🏪 My Restaurant
 </button>
-  <button class="cartbtn" onclick="openCart()">🛒 Cart <span id="cartCount">0</span></button>
+
+<button onclick="openAdminDashboard()" style="padding:10px 15px; border:0; border-radius:8px; background:#202124; color:white; cursor:pointer;">
+  ⚙️ Admin
+</button>
+
+<button class="cartbtn" onclick="openCart()">🛒 Cart <span id="cartCount">0</span></button>
+
 </div></header>
 <main>
   <section class="hero"><div><span class="tag">MASARAP • MALAPIT • MABILIS</span><h1>Craving something<br>delicious today?</h1><p>Discover local favorites around Angat and order from the comfort of home.</p></div><div class="hero-art">🍛</div></section>
@@ -73,7 +81,249 @@ function openRestaurantRegistration() {
 
 function closeRestaurantRegistration() {
   document.getElementById("restaurantModal").style.display = "none";
-}async function submitRestaurantRegistration() {
+}async function openAdminDashboard() {
+  const { data: { user } } = await supabaseClient.auth.getUser();
+
+  if (!user) {
+    alert("Please login first.");
+    openAuth();
+    return;
+  }
+
+  const { data, error } = await supabaseClient.rpc("is_admin");
+
+  if (error || data !== true) {
+    alert("Access denied. Admin account only.");
+    return;
+  }
+
+  document.getElementById("adminModal").style.display = "flex";loadAdminRestaurants();
+}function closeAdminDashboard() {
+  document.getElementById("adminModal").style.display = "none";
+}
+async function openOwnerDashboard() {
+  const { data: { user } } = await supabaseClient.auth.getUser();
+
+  if (!user) {
+    alert("Please login first.");
+    openAuth();
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from("restaurants")
+    .select("id, name, description, address, phone, status, is_open")
+    .eq("owner_id", user.id);
+
+  if (error) {
+    alert("Unable to load your restaurant: " + error.message);
+    return;
+  }
+
+  const info = document.getElementById("ownerRestaurantInfo");
+
+  if (!data || data.length === 0) {
+    info.innerHTML = "<p>You have no restaurant application yet. Please register your restaurant first.</p>";
+  } else {
+    info.innerHTML = data.map(r => `
+      <div style="border:1px solid #ddd; padding:15px; margin:10px 0; border-radius:10px;">
+        <h3>${r.name}</h3>
+        <p>${r.description || ""}</p>
+        <p>Address: ${r.address}</p>
+        <p>Phone: ${r.phone}</p>
+        <strong>Status: ${r.status}</strong>
+      </div>
+    `).join("");
+  }
+if (data && data.length > 0) {
+  loadOwnerMenu(data[0].id);
+}
+  document.getElementById("ownerModal").style.display = "flex";
+}
+
+function closeOwnerDashboard() {
+  document.getElementById("ownerModal").style.display = "none";
+}
+
+async function loadOwnerMenu(restaurantId) {
+  const section = document.getElementById("ownerMenuSection");
+
+  section.innerHTML = "Loading your menu...";
+
+  const { data, error } = await supabaseClient
+    .from("menu_items")
+    .select("id, name, description, price, is_available")
+    .eq("restaurant_id", restaurantId);
+
+  if (error) {
+    section.textContent = "Unable to load menu: " + error.message;
+    return;
+  }
+
+  
+if (!data || data.length === 0) {
+  section.innerHTML = `
+    <h4>Add Your First Food Item</h4>
+
+    <input id="newFoodName" placeholder="Food name"
+      style="width:100%; padding:10px; margin:5px 0;">
+
+    <textarea id="newFoodDescription" placeholder="Food description"
+      style="width:100%; padding:10px; margin:5px 0;"></textarea>
+
+    <input id="newFoodPrice" type="number" placeholder="Price in pesos"
+      style="width:100%; padding:10px; margin:5px 0;">
+
+    <button onclick="addOwnerMenuItem('${restaurantId}')"
+      style="background:#f36b21; color:white; padding:10px 15px; border:0; border-radius:8px; cursor:pointer;">
+      Add Food Item
+    </button>
+
+    <p id="ownerMenuMessage"></p>
+  `;
+  return;
+}
+
+
+  section.innerHTML = data.map(item => `
+    <div style="border:1px solid #ddd; padding:12px; margin:10px 0; border-radius:8px;">
+      <strong>${item.name}</strong>
+      <p>${item.description || ""}</p>
+      <p>Price: ₱${Number(item.price).toFixed(2)}</p>
+      <p>Status: ${item.is_available ? "Available" : "Unavailable"}</p>
+    </div>
+  `).join("");
+}
+
+async function addOwnerMenuItem(restaurantId) {
+  const name = document.getElementById("newFoodName").value.trim();
+  const description = document.getElementById("newFoodDescription").value.trim();
+  const price = Number(document.getElementById("newFoodPrice").value);
+  const message = document.getElementById("ownerMenuMessage");
+
+  if (!name || !price || price <= 0) {
+    message.textContent = "Please enter a food name and a valid price.";
+    return;
+  }
+
+  message.textContent = "Adding food item...";
+
+  const { error } = await supabaseClient
+    .from("menu_items")
+    .insert({
+      restaurant_id: restaurantId,
+      name: name,
+      description: description,
+      price: price,
+      is_available: true
+    });
+
+  if (error) {
+    message.textContent = "Unable to add item: " + error.message;
+    return;
+  }
+
+  alert("Food item added successfully!");
+  loadOwnerMenu(restaurantId);
+}
+
+
+async function loadAdminRestaurants() {
+  const list = document.getElementById("adminRestaurantList");
+
+  list.innerHTML = "Loading applications...";
+
+  const { data, error } = await supabaseClient
+    .from("restaurants")
+    .select("id, name, description, address, phone, status, created_at")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    list.textContent = "Error loading applications: " + error.message;
+    return;
+  }
+document.getElementById("totalRestaurants").textContent = data.length;
+
+document.getElementById("pendingRestaurants").textContent =
+  data.filter(r => r.status === "pending").length;
+
+document.getElementById("approvedRestaurants").textContent =
+  data.filter(r => r.status === "approved").length;
+
+document.getElementById("rejectedRestaurants").textContent =
+  data.filter(r => r.status === "rejected").length;
+  if (!data || data.length === 0) {
+    list.textContent = "No restaurant applications found.";
+    return;
+  }
+
+  const filteredRestaurants = adminRestaurantFilter === "all"
+  ? data
+  : data.filter(r => r.status === adminRestaurantFilter);
+
+if (filteredRestaurants.length === 0) {
+  list.innerHTML = "<p>No restaurants found in this category.</p>";
+  return;
+}
+
+list.innerHTML = filteredRestaurants.map(r => `
+    <div style="border:1px solid #ddd; padding:15px; margin:10px 0; border-radius:10px;">
+      <h3>${r.name}</h3>
+      <p>${r.description || ""}</p>
+      <p>Address: ${r.address}</p>
+      <p>Phone: ${r.phone}</p>
+      <strong>Status: ${r.status}</strong>
+
+<button onclick="updateRestaurantStatus('${r.id}', 'approved')" style="background:#16a34a; color:white; padding:10px; border:0; border-radius:6px; cursor:pointer;">
+  Approve
+</button>
+
+<button onclick="updateRestaurantStatus('${r.id}', 'rejected')" style="background:#dc2626; color:white; padding:10px; border:0; border-radius:6px; cursor:pointer;">
+  Reject
+</button>${r.status === "approved" ? `
+  <button onclick="updateRestaurantStatus('${r.id}', 'suspended')"
+    style="background:#f59e0b; color:white; padding:10px; border:0; border-radius:6px; cursor:pointer;">
+    Suspend
+  </button>
+` : ""}
+
+${r.status === "suspended" ? `
+  <button onclick="updateRestaurantStatus('${r.id}', 'approved')"
+    style="background:#16a34a; color:white; padding:10px; border:0; border-radius:6px; cursor:pointer;">
+    Reactivate
+  </button>
+` : ""}
+    </div>
+  `).join("");
+}
+let adminRestaurantFilter = "all";
+
+function filterAdminRestaurants(status) {
+  adminRestaurantFilter = status;
+  loadAdminRestaurants();
+}
+async function updateRestaurantStatus(restaurantId, newStatus) {
+  const confirmed = confirm(
+    "Are you sure you want to " + newStatus + " this restaurant?"
+  );
+
+  if (!confirmed) return;
+
+  const { error } = await supabaseClient
+    .from("restaurants")
+    .update({ status: newStatus })
+    .eq("id", restaurantId);
+
+  if (error) {
+    alert("Update failed: " + error.message);
+    return;
+  }
+
+  alert("Restaurant " + newStatus + " successfully!");
+  loadAdminRestaurants();
+}
+
+async function submitRestaurantRegistration() {
   const { data: { user } } = await supabaseClient.auth.getUser();
 
   const message = document.getElementById("restaurantMessage");
@@ -534,6 +784,72 @@ loadMenuItems();
 
     <button onclick="closeRestaurantRegistration()" style="width:100%; padding:10px; margin-top:10px;">
       Close
+    </button>
+  </div>
+</div><div id="adminModal" style="display:none; position:fixed; inset:0; background:#0008; z-index:10000; align-items:center; justify-content:center; padding:20px;">
+  <div style="background:white; padding:25px; border-radius:16px; width:100%; max-width:700px; max-height:90vh; overflow-y:auto;">
+    <h2>⚙️ Admin Dashboard</h2><div id="adminStats" style="display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:15px 0;">
+  <div style="background:#f3f4f6; padding:15px; border-radius:10px;">
+    <strong>Total Restaurants</strong>
+    <h2 id="totalRestaurants">0</h2>
+  </div>
+
+  <div style="background:#fff7ed; padding:15px; border-radius:10px;">
+    <strong>Pending</strong>
+    <h2 id="pendingRestaurants">0</h2>
+  </div>
+
+  <div style="background:#f0fdf4; padding:15px; border-radius:10px;">
+    <strong>Approved</strong>
+    <h2 id="approvedRestaurants">0</h2>
+  </div>
+
+  <div style="background:#fef2f2; padding:15px; border-radius:10px;">
+    <strong>Rejected</strong>
+    <h2 id="rejectedRestaurants">0</h2>
+  </div>
+</div>
+    
+<h3>Restaurant Applications</h3>
+
+<div style="display:flex; gap:8px; flex-wrap:wrap; margin:15px 0;">
+  <button onclick="filterAdminRestaurants('all')">All</button>
+  <button onclick="filterAdminRestaurants('pending')">Pending</button>
+  <button onclick="filterAdminRestaurants('approved')">Approved</button>
+  <button onclick="filterAdminRestaurants('rejected')">Rejected</button>
+  <button onclick="filterAdminRestaurants('suspended')">Suspended</button>
+</div>
+
+<div id="adminRestaurantList">
+  Loading applications...
+</div>
+
+      Loading applications...
+    </div>
+
+    <button onclick="closeAdminDashboard()" style="padding:10px; margin-top:15px;">
+      Close Dashboard
+    </button>
+  </div>
+</div>
+<div id="ownerModal" style="display:none; position:fixed; inset:0; background:#0008; z-index:10001; align-items:center; justify-content:center; padding:20px;">
+  <div style="background:white; padding:25px; border-radius:16px; width:100%; max-width:700px; max-height:90vh; overflow-y:auto;">
+    <h2>🏪 My Restaurant Dashboard</h2>
+
+    <div id="ownerRestaurantInfo">
+      Loading your restaurant...
+    </div>
+
+<hr style="margin:20px 0;">
+
+<h3>🍽️ Menu Management</h3>
+
+<div id="ownerMenuSection">
+  <p>Select your restaurant to manage your menu.</p>
+</div>
+
+    <button onclick="closeOwnerDashboard()" style="padding:10px; margin-top:15px;">
+      Close Dashboard
     </button>
   </div>
 </div>
