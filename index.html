@@ -21,6 +21,11 @@ h2{font-size:21px;margin:24px 0 14px}.categories{display:flex;gap:10px;overflow:
 .empty{color:var(--muted);padding:30px 0;text-align:center}
 @media(max-width:760px){.grid,.foodgrid{grid-template-columns:1fr}.hero{padding:22px}.hero-art{font-size:54px;min-width:65px}.restaurant{display:grid;grid-template-columns:115px 1fr}.cover{height:100%;min-height:125px}.top{flex-wrap:wrap}.location{order:3;width:100%}}
 </style>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#f36b21">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Turo Turo Po">
 </head>
 <body>
 <header><div class="top">
@@ -1145,4 +1150,13 @@ loadMenuItems();
     </button>
   </div>
 </div>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/service-worker.js")
+      .then(() => console.log("Turo Turo Po app is ready"))
+      .catch(error => console.error("Service worker error:", error));
+  });
+}
+</script>
 </body></html>
